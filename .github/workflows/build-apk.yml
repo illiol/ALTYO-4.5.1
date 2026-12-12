@@ -1,0 +1,66 @@
+name: Build ALTYO V4.5 APK
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install dependencies, Run tests & Build web app
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_STRAVA_CLIENT_ID: ${{ secrets.VITE_STRAVA_CLIENT_ID }}
+          VITE_POLAR_CLIENT_ID: ${{ secrets.VITE_POLAR_CLIENT_ID }}
+          VITE_GARMIN_CLIENT_ID: ${{ secrets.VITE_GARMIN_CLIENT_ID }}
+          VITE_SUUNTO_CLIENT_ID: ${{ secrets.VITE_SUUNTO_CLIENT_ID }}
+          VITE_COROS_CLIENT_ID: ${{ secrets.VITE_COROS_CLIENT_ID }}
+          VITE_WAHOO_CLIENT_ID: ${{ secrets.VITE_WAHOO_CLIENT_ID }}
+          VITE_FITBIT_CLIENT_ID: ${{ secrets.VITE_FITBIT_CLIENT_ID }}
+          VITE_WITHINGS_CLIENT_ID: ${{ secrets.VITE_WITHINGS_CLIENT_ID }}
+          VITE_OURA_CLIENT_ID: ${{ secrets.VITE_OURA_CLIENT_ID }}
+          VITE_WHOOP_CLIENT_ID: ${{ secrets.VITE_WHOOP_CLIENT_ID }}
+          VITE_ULTRAHUMAN_CLIENT_ID: ${{ secrets.VITE_ULTRAHUMAN_CLIENT_ID }}
+        run: |
+          npm install
+          npm test
+          npm run build
+
+      - name: Initialize & Sync Capacitor Android
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          mkdir -p android/app/src/main/assets
+          cp PRIVACY_POLICY.md android/app/src/main/assets/PRIVACY_POLICY.md
+          npx cap sync android
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ALTYO-V4.5-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
